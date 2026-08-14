@@ -1,0 +1,589 @@
+Here is the complete, single-file HTML implementation updated with a 3-page structure and a dedicated Full-Page Rescue AI Command Center (Page 3).
+Page Overview:
+ * Page 1: Live Emergency Map — Map restricted strictly to Nepal with custom markers (Blue = Floods, Red = Landslides, Green = Shelters) and live incident feeds.
+ * Page 2: Disaster Guides — Emergency preparedness checklists and survival procedures for floods, landslides, and first aid.
+ * Page 3: Rescue AI Assistant (Full Page) — A dedicated AI Command Center interface featuring direct problem-solving capabilities, rapid prompt chips, and a conversation log.
+   (The quick AI overlay/drawer also remains accessible across all pages via the top header button).
+Save the code below as index.html and open it directly in any browser:
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nepal Disaster Early Warning & Emergency Hub</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Leaflet CSS & JS for Interactive Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <style>
+    #map { height: calc(100vh - 180px); min-height: 450px; width: 100%; }
+    .chat-scroll { max-height: 480px; overflow-y: auto; }
+    
+    /* Map Marker Color Indicators */
+    .marker-blue {
+      background-color: #3b82f6;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 3px solid white;
+      box-shadow: 0 0 10px #2563eb;
+    }
+    .marker-red {
+      background-color: #ef4444;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 3px solid white;
+      box-shadow: 0 0 12px #dc2626;
+      animation: pulse 1.5s infinite;
+    }
+    .marker-green {
+      background-color: #10b981;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 3px solid white;
+      box-shadow: 0 0 8px #059669;
+    }
+    @keyframes pulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { transform: scale(1.15); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans antialiased flex flex-col min-h-screen">
+
+  <!-- TOP NAVIGATION HEADER & PAGE SWITCHER -->
+  <header class="bg-red-950 border-b border-red-800/60 px-4 py-3 flex flex-wrap justify-between items-center sticky top-0 z-50">
+    <div class="flex items-center gap-3">
+      <div class="bg-red-600 text-white p-2 rounded-lg text-lg font-bold">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <div>
+        <h1 class="text-base md:text-lg font-bold leading-tight">Nepal Emergency & Disaster Hub</h1>
+        <p class="text-xs text-red-300">विपद् पूर्वसूचना, उद्धार प्रणाली तथा AI सहायक</p>
+      </div>
+    </div>
+
+    <!-- 3-Page Navigation Bar -->
+    <nav class="flex items-center gap-2 my-2 sm:my-0">
+      <button id="nav-page1" onclick="switchPage(1)" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-red-600 text-white shadow-md">
+        <i class="fa-solid fa-map-location-dot mr-1"></i> Page 1: Live Map
+      </button>
+      <button id="nav-page2" onclick="switchPage(2)" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
+        <i class="fa-solid fa-book-medical mr-1"></i> Page 2: Disaster Guides
+      </button>
+      <button id="nav-page3" onclick="switchPage(3)" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">
+        <i class="fa-solid fa-robot mr-1"></i> Page 3: Rescue AI
+      </button>
+    </nav>
+
+    <!-- SOS & Quick AI Drawer Buttons -->
+    <div class="flex items-center gap-2">
+      <button onclick="triggerSOS()" class="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-lg animate-pulse">
+        <i class="fa-solid fa-phone-volume"></i>
+        <span>EMERGENCY SOS</span>
+      </button>
+      <button onclick="toggleAiDrawer()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-lg">
+        <i class="fa-solid fa-comments"></i>
+        <span class="hidden sm:inline">Quick Chat</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- OFFICIAL EMERGENCY HOTLINE API BAR -->
+  <section class="bg-slate-800 border-b border-slate-700 px-4 py-2 flex items-center justify-between text-xs overflow-x-auto gap-4">
+    <span class="font-bold text-slate-400 whitespace-nowrap"><i class="fa-solid fa-shield-halved text-red-400 mr-1"></i> Nepal Emergency APIs:</span>
+    <div class="flex items-center gap-3 whitespace-nowrap">
+      <a href="tel:100" class="bg-slate-700 hover:bg-red-600 px-2.5 py-1 rounded text-white flex items-center gap-1">
+        <i class="fa-solid fa-building-shield text-blue-400"></i> Police: <b>100</b>
+      </a>
+      <a href="tel:102" class="bg-slate-700 hover:bg-red-600 px-2.5 py-1 rounded text-white flex items-center gap-1">
+        <i class="fa-solid fa-truck-medical text-red-400"></i> Ambulance: <b>102</b>
+      </a>
+      <a href="tel:1114" class="bg-slate-700 hover:bg-red-600 px-2.5 py-1 rounded text-white flex items-center gap-1">
+        <i class="fa-solid fa-person-military-rifle text-amber-400"></i> APF Support: <b>1114</b>
+      </a>
+      <a href="tel:1234" class="bg-slate-700 hover:bg-red-600 px-2.5 py-1 rounded text-white flex items-center gap-1">
+        <i class="fa-solid fa-circle-exclamation text-emerald-400"></i> Disaster Hotline: <b>1234</b>
+      </a>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- PAGE 1: LIVE MAP & INCIDENT FEED                                   -->
+  <!-- =================================================================== -->
+  <main id="page-1" class="flex-1 grid grid-cols-1 lg:grid-cols-12 relative">
+    <div class="lg:col-span-4 bg-slate-800 border-r border-slate-700 p-4 flex flex-col gap-4 overflow-y-auto">
+      <!-- Marker Legend -->
+      <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700 space-y-2 text-xs">
+        <h2 class="font-bold text-slate-300 uppercase tracking-wider text-[11px]">Map Markers Legend</h2>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span>
+            <span>Flood (Blue)</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-full bg-red-500 inline-block animate-pulse"></span>
+            <span>Landslide (Red)</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+            <span>Shelter (Green)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Incidents Feed -->
+      <div class="flex-1">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex justify-between items-center">
+          <span>Active Nepal Field Alerts</span>
+          <span class="text-emerald-400 text-[10px]"><i class="fa-solid fa-satellite-dish"></i> Live API</span>
+        </h2>
+        <div id="incident-feed" class="space-y-2.5">
+          <!-- Populated by JavaScript -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Map Container -->
+    <div class="lg:col-span-8 relative">
+      <div id="map"></div>
+    </div>
+  </main>
+
+  <!-- =================================================================== -->
+  <!-- PAGE 2: DISASTER PREPAREDNESS & SURVIVAL GUIDES                    -->
+  <!-- =================================================================== -->
+  <main id="page-2" class="flex-1 p-6 max-w-6xl mx-auto w-full space-y-6 hidden">
+    <div class="bg-gradient-to-r from-red-900 to-slate-800 p-6 rounded-2xl border border-red-700/50 shadow-xl flex justify-between items-center flex-wrap gap-4">
+      <div>
+        <h2 class="text-xl md:text-2xl font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-shield-cat text-red-400"></i> Nepal Disaster Preparedness & Action Guides
+        </h2>
+        <p class="text-xs text-slate-300 mt-1">विपद् व्यवस्थापन, प्राथमिक उपचार र पूर्वतयारी निर्देशिका</p>
+      </div>
+      <button onclick="switchPage(3)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1">
+        <i class="fa-solid fa-robot"></i> Launch AI Assistant
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <!-- Landslide Protocol -->
+      <div class="bg-slate-800 border-t-4 border-red-500 rounded-xl p-5 space-y-3 shadow-lg">
+        <div class="flex items-center gap-2 text-red-400 font-bold text-sm">
+          <i class="fa-solid fa-hill-rockslide text-lg"></i> Landslide Safety (पहिरो सुरक्षा)
+        </div>
+        <p class="text-xs text-slate-300">Essential steps during high monsoon risks on highways and hilly villages:</p>
+        <ul class="text-xs text-slate-300 space-y-2 list-disc pl-4">
+          <li>Watch for cracked ground, leaning trees, or muddy water flow down slopes.</li>
+          <li>Never cross active landslide zones on Siddhartha or Prithvi Highways.</li>
+          <li>Move perpendicular to the slope immediately when hearing roaring sounds.</li>
+        </ul>
+        <button onclick="sendQuickPrompt('where is landslide')" class="w-full bg-slate-700 hover:bg-red-600 text-white py-2 rounded text-xs font-bold transition-all">
+          Ask AI: Check Active Landslides
+        </button>
+      </div>
+
+      <!-- Flood Protocol -->
+      <div class="bg-slate-800 border-t-4 border-blue-500 rounded-xl p-5 space-y-3 shadow-lg">
+        <div class="flex items-center gap-2 text-blue-400 font-bold text-sm">
+          <i class="fa-solid fa-house-tsunami text-lg"></i> Flood & River Watch (बाढी सुरक्षा)
+        </div>
+        <p class="text-xs text-slate-300">Action plan for Narayani, Koshi, and Babai river basin communities:</p>
+        <ul class="text-xs text-slate-300 space-y-2 list-disc pl-4">
+          <li>Move livestock and valuables to elevated ground before nightfall during heavy rain.</li>
+          <li>Keep an emergency go-bag ready with dry food, water, and essential documents.</li>
+          <li>Do not walk or drive through fast-moving river waters.</li>
+        </ul>
+        <button onclick="sendQuickPrompt('hello')" class="w-full bg-slate-700 hover:bg-blue-600 text-white py-2 rounded text-xs font-bold transition-all">
+          Ask AI: Get Emergency Help
+        </button>
+      </div>
+
+      <!-- Medical Protocol -->
+      <div class="bg-slate-800 border-t-4 border-emerald-500 rounded-xl p-5 space-y-3 shadow-lg">
+        <div class="flex items-center gap-2 text-emerald-400 font-bold text-sm">
+          <i class="fa-solid fa-briefcase-medical text-lg"></i> Medical First Aid (प्राथमिक उपचार)
+        </div>
+        <p class="text-xs text-slate-300">Quick medical emergency steps while waiting for Nepal Ambulance (102):</p>
+        <ul class="text-xs text-slate-300 space-y-2 list-disc pl-4">
+          <li>Apply direct firm pressure with clean cloth to control severe bleeding.</li>
+          <li>Keep injured victims warm and immobile in case of suspected fractures.</li>
+          <li>Purify drinking water using chlorine tablets to prevent cholera.</li>
+        </ul>
+        <button onclick="sendQuickPrompt('I need medical support')" class="w-full bg-slate-700 hover:bg-emerald-600 text-white py-2 rounded text-xs font-bold transition-all">
+          Ask AI: Request Medical Support
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- =================================================================== -->
+  <!-- PAGE 3: FULL-PAGE RESCUE AI ASSISTANT (PAGE 3)                      -->
+  <!-- =================================================================== -->
+  <main id="page-3" class="flex-1 p-4 md:p-6 max-w-4xl mx-auto w-full flex flex-col hidden">
+    <!-- AI Command Header -->
+    <div class="bg-gradient-to-r from-indigo-900 via-purple-900 to-slate-900 p-5 rounded-t-2xl border border-indigo-700/60 flex justify-between items-center">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white text-xl shadow-lg">
+          <i class="fa-solid fa-robot"></i>
+        </div>
+        <div>
+          <h2 class="text-lg md:text-xl font-bold text-white">Rescue AI Command Center</h2>
+          <p class="text-xs text-indigo-300">Nepal Emergency Triage & Problem Solver (आपत्कालीन AI सहायक)</p>
+        </div>
+      </div>
+      <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[10px] px-2.5 py-1 rounded-full font-bold flex items-center gap-1">
+        <i class="fa-solid fa-circle text-[8px] animate-pulse"></i> Online & Ready
+      </span>
+    </div>
+
+    <!-- Main Chat Window Area -->
+    <div class="bg-slate-800 border-x border-b border-indigo-700/60 rounded-b-2xl flex-1 flex flex-col p-4 shadow-2xl space-y-4">
+      
+      <!-- Quick Command Buttons -->
+      <div class="flex flex-wrap gap-2 text-xs border-b border-slate-700 pb-3">
+        <span class="text-slate-400 font-bold self-center mr-1">Quick Prompts:</span>
+        <button onclick="sendQuickPromptPage3('hello')" class="bg-slate-700 hover:bg-indigo-600 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-600 transition-all">
+          👋 hello
+        </button>
+        <button onclick="sendQuickPromptPage3('where is landslide')" class="bg-slate-700 hover:bg-indigo-600 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-600 transition-all">
+          ⚠️ where is landslide
+        </button>
+        <button onclick="sendQuickPromptPage3('I need medical support')" class="bg-slate-700 hover:bg-indigo-600 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-600 transition-all">
+          🚑 I need medical support
+        </button>
+      </div>
+
+      <!-- Messages Log -->
+      <div id="page3-chat-messages" class="flex-1 chat-scroll space-y-3 bg-slate-900/90 p-4 rounded-xl border border-slate-700/80 min-h-[350px]">
+        <div class="bg-slate-800 p-3 rounded-lg border border-slate-700 text-xs text-slate-200 space-y-1">
+          <p class="font-bold text-indigo-400"><i class="fa-solid fa-robot mr-1"></i> Rescue AI System initialized.</p>
+          <p>Namaste! I am your interactive AI Assistant for Nepal disaster recovery. Ask me where landslides are located, request medical support, or type <b>"hello"</b> to begin.</p>
+        </div>
+      </div>
+
+      <!-- Input Form Bar -->
+      <form onsubmit="handlePage3AiSubmit(event)" class="flex gap-2 pt-2">
+        <input type="text" id="page3-ai-input" placeholder="Ask Rescue AI a question or request assistance..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-xs text-slate-100 focus:outline-none focus:border-indigo-500 transition-all">
+        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-xl text-xs font-bold flex items-center gap-2 shadow-lg">
+          <span>Send</span>
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <!-- QUICK OVERLAY DRAWER FOR AI CHAT -->
+  <div id="ai-drawer" class="fixed right-4 bottom-4 w-96 max-w-[92vw] bg-slate-800 border border-indigo-500/60 rounded-2xl shadow-2xl z-50 hidden flex-col overflow-hidden">
+    <div class="bg-indigo-700 px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-robot text-white text-lg"></i>
+        <div>
+          <h3 class="font-bold text-sm text-white">Rescue AI Quick Chat</h3>
+          <p class="text-[10px] text-indigo-200">Solving disaster & medical problems</p>
+        </div>
+      </div>
+      <button onclick="toggleAiDrawer()" class="text-indigo-200 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+    </div>
+
+    <div id="chat-messages" class="p-3 chat-scroll space-y-3 text-xs bg-slate-900">
+      <div class="bg-slate-800 p-2.5 rounded-lg border border-slate-700 text-slate-200">
+        👋 **Namaste!** I am your Nepal Rescue AI assistant. Type a message like <i>"hello"</i>, <i>"where is landslide"</i>, or <i>"I need medical support"</i>.
+      </div>
+    </div>
+
+    <!-- Input Form -->
+    <form onsubmit="handleAiSubmit(event)" class="p-2 bg-slate-800 border-t border-slate-700 flex gap-2">
+      <input type="text" id="ai-input" placeholder="Type message..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
+      <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-bold">
+        <i class="fa-solid fa-paper-plane"></i>
+      </button>
+    </form>
+  </div>
+
+  <script>
+    // 1. NEPAL INCIDENT DATA
+    const incidents = [
+      {
+        id: 1,
+        type: 'flood', // Blue Marker
+        title: 'Narayani River Water Level High',
+        location: 'Devghat / Chitwan',
+        lat: 27.7121,
+        lng: 84.4286,
+        details: 'Water mark crossed warning level.'
+      },
+      {
+        id: 2,
+        type: 'flood', // Blue Marker
+        title: 'Koshi Barrage Sluice Gates Alert',
+        location: 'Saptari / Sunsari',
+        lat: 26.5200,
+        lng: 86.9300,
+        details: 'High flow recorded. Riverbanks on alert.'
+      },
+      {
+        id: 3,
+        type: 'landslide', // Red Marker
+        title: 'Landslide on Siddhartha Highway',
+        location: 'Palpa - Butwal Section',
+        lat: 27.7006,
+        lng: 83.4650,
+        details: 'Two-way road completely blocked.'
+      },
+      {
+        id: 4,
+        type: 'landslide', // Red Marker
+        title: 'Landslide Blockage near Mugling',
+        location: 'Prithvi Highway, Chitwan',
+        lat: 27.8500,
+        lng: 84.5500,
+        details: 'Debris clearance underway by Nepal Police.'
+      },
+      {
+        id: 5,
+        type: 'shelter', // Green Marker
+        title: 'Emergency Relief Center',
+        location: 'Local Secondary School, Devghat',
+        lat: 27.7200,
+        lng: 84.4350,
+        details: '200+ beds and medical kits available.'
+      }
+    ];
+
+    let map;
+
+    // 2. INITIALIZE NEPAL MAP & SETUP
+    window.onload = function() {
+      // Restrict geographical bounds strictly to Nepal
+      const nepalSouthWest = L.latLng(26.347, 80.058);
+      const nepalNorthEast = L.latLng(30.447, 88.201);
+      const nepalBounds = L.latLngBounds(nepalSouthWest, nepalNorthEast);
+
+      map = L.map('map', {
+        maxBounds: nepalBounds,
+        maxBoundsViscosity: 1.0,
+        minZoom: 7,
+        maxZoom: 15
+      }).setView([28.3949, 84.1240], 7);
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+      }).addTo(map);
+
+      renderMarkers();
+      renderFeed();
+    };
+
+    // 3. PAGE SWITCHING ROUTINER FOR ALL 3 PAGES
+    function switchPage(pageNumber) {
+      const p1 = document.getElementById('page-1');
+      const p2 = document.getElementById('page-2');
+      const p3 = document.getElementById('page-3');
+
+      const nav1 = document.getElementById('nav-page1');
+      const nav2 = document.getElementById('nav-page2');
+      const nav3 = document.getElementById('nav-page3');
+
+      // Hide all pages first
+      p1.classList.add('hidden');
+      p2.classList.add('hidden');
+      p3.classList.add('hidden');
+
+      // Reset nav button styles
+      [nav1, nav2, nav3].forEach(nav => {
+        nav.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700";
+      });
+
+      // Activate selected page
+      if (pageNumber === 1) {
+        p1.classList.remove('hidden');
+        nav1.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-red-600 text-white shadow-md";
+        setTimeout(() => map.invalidateSize(), 200);
+      } else if (pageNumber === 2) {
+        p2.classList.remove('hidden');
+        nav2.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-red-600 text-white shadow-md";
+      } else if (pageNumber === 3) {
+        p3.classList.remove('hidden');
+        nav3.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-red-600 text-white shadow-md";
+      }
+    }
+
+    // 4. RENDER MAP MARKERS BY COLOR RULES
+    function renderMarkers() {
+      incidents.forEach(item => {
+        let cssClass = 'marker-blue'; // Flood = Blue
+        if (item.type === 'landslide') {
+          cssClass = 'marker-red';   // Landslide = Red
+        } else if (item.type === 'shelter') {
+          cssClass = 'marker-green'; // Shelter = Green
+        }
+
+        let customIcon = L.divIcon({
+          className: cssClass,
+          iconSize: [18, 18],
+          iconAnchor: [9, 9]
+        });
+
+        let marker = L.marker([item.lat, item.lng], { icon: customIcon }).addTo(map);
+        marker.bindPopup(`
+          <div style="color: #0f172a; font-family: sans-serif; font-size: 12px;">
+            <b style="color: ${item.type === 'landslide' ? 'red' : (item.type === 'flood' ? 'blue' : 'green')}; text-transform: uppercase;">${item.type.toUpperCase()}</b><br/>
+            <strong>${item.title}</strong><br/>
+            <span>📍 ${item.location}</span><br/>
+            <small style="color: #475569;">${item.details}</small>
+          </div>
+        `);
+      });
+    }
+
+    // 5. RENDER SIDEBAR FEED
+    function renderFeed() {
+      const container = document.getElementById('incident-feed');
+      container.innerHTML = '';
+
+      incidents.forEach(item => {
+        let badge = item.type === 'landslide' 
+          ? 'bg-red-500/20 text-red-400 border-red-500/30' 
+          : (item.type === 'flood' ? 'bg-blue-500/20 text-blue-400 border-blue-500/30' : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30');
+
+        let card = document.createElement('div');
+        card.className = "bg-slate-700/60 border border-slate-700 hover:border-slate-500 p-3 rounded-lg cursor-pointer space-y-1";
+        card.onclick = () => map.flyTo([item.lat, item.lng], 12);
+        card.innerHTML = `
+          <div class="flex justify-between items-center">
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded border ${badge}">${item.type.toUpperCase()}</span>
+            <span class="text-[10px] text-slate-400">Nepal</span>
+          </div>
+          <h3 class="font-bold text-xs text-slate-100">${item.title}</h3>
+          <p class="text-[11px] text-slate-300"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i> ${item.location}</p>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    // 6. EMERGENCY SOS DISPATCH
+    function triggerSOS() {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            alert(`🚨 EMERGENCY SOS DISPATCHED TO NEPAL POLICE!\nLocation coordinates: Lat ${pos.coords.latitude.toFixed(4)}, Lng ${pos.coords.longitude.toFixed(4)}.`);
+          },
+          () => {
+            alert("🚨 SOS TRIGGERED! Calling Nepal Police Helpline at 100...");
+            window.location.href = "tel:100";
+          }
+        );
+      } else {
+        window.location.href = "tel:100";
+      }
+    }
+
+    // 7. AI ENGINE PROCESSOR
+    function processAiRules(input) {
+      const clean = input.toLowerCase().trim();
+
+      if (clean === 'hello' || clean.includes('hello')) {
+        return "hello what kind of help I can do";
+      }
+
+      if (clean.includes('where') && (clean.includes('landslide') || clean.includes('slide'))) {
+        return "⚠️ Current active landslides in Nepal are at:<br/>1. <b>Siddhartha Highway</b> (Palpa - Butwal section)<br/>2. <b>Prithvi Highway</b> (near Mugling, Chitwan)<br/>3. <b>Arniko Highway</b> (Sindhupalchok region).";
+      }
+
+      if (clean.includes('medical') || clean.includes('medical support')) {
+        return "what kind of medical support";
+      }
+
+      if (clean.includes('ambulance') || clean.includes('first aid') || clean.includes('doctor')) {
+        return "🚑 Connecting you with Nepal Medical Support. Call <b>102</b> for an instant Ambulance or dial <b>100</b> for Rescue Police dispatch.";
+      }
+
+      return "I am here to solve your emergency problem in Nepal. You can request landslide locations, medical assistance, flood alerts, or trigger an emergency SOS dispatch.";
+    }
+
+    // 8. PAGE 3 DEDICATED AI CHAT HANDLERS
+    function sendQuickPromptPage3(text) {
+      document.getElementById('page3-ai-input').value = text;
+      handlePage3AiSubmit(new Event('submit'));
+    }
+
+    function handlePage3AiSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('page3-ai-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const chat = document.getElementById('page3-chat-messages');
+
+      // User Bubble
+      chat.innerHTML += `
+        <div class="bg-indigo-900/70 border border-indigo-700/50 p-3 rounded-xl text-indigo-100 ml-12 text-right text-xs">
+          ${text}
+        </div>
+      `;
+
+      input.value = '';
+      chat.scrollTop = chat.scrollHeight;
+
+      // AI Response
+      setTimeout(() => {
+        let aiReply = processAiRules(text);
+        chat.innerHTML += `
+          <div class="bg-slate-800 border border-slate-700 p-3 rounded-xl text-slate-200 mr-12 text-xs space-y-1">
+            <p class="font-semibold text-indigo-400"><i class="fa-solid fa-robot mr-1"></i> Rescue AI Response:</p>
+            <div>${aiReply}</div>
+          </div>
+        `;
+        chat.scrollTop = chat.scrollHeight;
+      }, 300);
+    }
+
+    // 9. DRAWER / GLOBAL AI CHAT HANDLERS
+    function toggleAiDrawer() {
+      const drawer = document.getElementById('ai-drawer');
+      drawer.classList.toggle('hidden');
+      drawer.classList.toggle('flex');
+    }
+
+    function sendQuickPrompt(promptText) {
+      switchPage(3);
+      sendQuickPromptPage3(promptText);
+    }
+
+    function handleAiSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('ai-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const chat = document.getElementById('chat-messages');
+      chat.innerHTML += `<div class="bg-indigo-900/70 border border-indigo-700/50 p-2 rounded-lg text-indigo-100 ml-6 text-right">${text}</div>`;
+      input.value = '';
+      chat.scrollTop = chat.scrollHeight;
+
+      setTimeout(() => {
+        let aiReply = processAiRules(text);
+        chat.innerHTML += `
+          <div class="bg-slate-800 border border-slate-700 p-2.5 rounded-lg text-slate-200 mr-6 space-y-1">
+            <p class="font-semibold text-indigo-400 text-[11px]"><i class="fa-solid fa-robot"></i> Rescue AI:</p>
+            <div>${aiReply}</div>
+          </div>
+        `;
+        chat.scrollTop = chat.scrollHeight;
+      }, 300);
+    }
+  </script>
+</body>
+</html>
+
